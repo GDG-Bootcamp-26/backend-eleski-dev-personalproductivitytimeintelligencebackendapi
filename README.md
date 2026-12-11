@@ -199,9 +199,9 @@ Contributions, issues, and feature requests are welcome. Feel free to fork the r
 
 Author
 
-[Your Full Name]
-• GitHub: @yourusername
-• Project Repository: Repository Link
+Elewa Emmanuel .E
+• GitHub: eleski-dev
+• Project Repository: [Repository Link](https://github.com/GDG-Bootcamp-26/backend-eleski-dev-personalproductivitytimeintelligencebackendapi)
 
 License
 
