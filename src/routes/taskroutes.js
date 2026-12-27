@@ -7,18 +7,22 @@ const {
   updateTask,
   deleteTask,
 } = require('../controllers/taskcontroller');
-const { protect } = require('../middleware/authmiddleware'); // Update path if your middleware file has a different name
+const { protect } = require('../middleware/authmiddleware');
+const {
+  validateObjectId,
+  validateTaskBody,
+  validatePagination,
+} = require('../middleware/validaterequest');
 
-// Apply 'protect' middleware to all routes in this file
 router.use(protect);
 
 router.route('/')
-  .post(createTask)
-  .get(getTasks);
+  .post(validateTaskBody, createTask)
+  .get(validatePagination, getTasks);
 
 router.route('/:id')
-  .get(getTaskById)
-  .put(updateTask)
-  .delete(deleteTask);
+  .get(validateObjectId, getTaskById)
+  .put(validateObjectId, validateTaskBody, updateTask)
+  .delete(validateObjectId, deleteTask);
 
 module.exports = router;

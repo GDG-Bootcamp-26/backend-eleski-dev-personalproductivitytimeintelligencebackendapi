@@ -7,23 +7,28 @@ const {
   getActiveTimer,
   getActivities,
   deleteActivity,
-} = require('../controllers/activityController');
-const { protect } = require('../middleware/authMiddleware'); // Match your exact middleware filename
+} = require('../controllers/activitycontroller');
+const { protect } = require('../middleware/authmiddleware');
+const {
+  validateObjectId,
+  validateActivityBody,
+  validatePagination,
+} = require('../middleware/validaterequest');
 
 // Protect all activity routes
 router.use(protect);
 
 // Timer routes (Keep these above /:id so Express doesn't mistake "start" or "stop" for an ID)
-router.post('/start', startTimer);
+router.post('/start', validateActivityBody, startTimer);
 router.put('/stop', stopTimer);
 router.get('/active', getActiveTimer);
 
 // Manual logging & listing routes
 router.route('/')
-  .post(logManualActivity)
-  .get(getActivities);
+  .post(validateActivityBody, logManualActivity)
+  .get(validatePagination, getActivities);
 
 router.route('/:id')
-  .delete(deleteActivity);
+  .delete(validateObjectId, deleteActivity);
 
 module.exports = router;

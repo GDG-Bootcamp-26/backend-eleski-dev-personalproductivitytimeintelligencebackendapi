@@ -38,42 +38,64 @@ const createTask = async (req, res, next) => {
   }
 };
 
-// @desc    Get all tasks for logged-in user (with filtering)
+// @desc    Get all tasks for logged-in user (with filtering, sorting & pagination)
 // @route   GET /api/tasks
 // @access  Private
 const getTasks = async (req, res, next) => {
   try {
-    // Always filter by the logged-in user first
     const filter = { user: req.user._id };
 
-    // Optional query filters: ?status=pending&priority=high&category=Work&search=API
-    if (req.query.status) {
-      filter.status = req.query.status;
-    }
-
-    if (req.query.priority) {
-      filter.priority = req.query.priority;
-    }
-
+    // Filtering
+    if (req.query.status) filter.status = req.query.status;
+    if (req.query.priority) filter.priority = req.query.priority;
     if (req.query.category) {
-      filter.category = req.query.category;
+      filter.category = { $regex: req.query.category, $options: 'i' };
     }
-
     if (req.query.search) {
-      filter.title = { $regex: req.query.search, $options: 'i' }; // Case-insensitive title search
+      filter.$or = [
+        { title: { $regex: req.query.search, $options: 'i' } },
+        { description: { $regex: req.query.search, $options: 'i' } },
+      ];
     }
 
-    const tasks = await Task.find(filter).sort({ createdAt: -1 });
+    // Sorting (allow-listed fields only)
+    const allowedSortFields = ['createdAt', 'updatedAt', 'plannedStart', 'priority', 'title', 'status'];
+    const sortBy = allowedSortFields.includes(req.query.sortBy) ? req.query.sortBy : 'createdAt';
+    const order = req.query.order === 'asc' ? 1 : -1;
+
+    // Pagination
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = parseInt(req.query.limit, 10) || 10;
+    const skip = (page - 1) * limit;
+
+    const [tasks, totalItems] = await Promise.all([
+      Task.find(filter)
+        .sort({ [sortBy]: order })
+        .skip(skip)
+        .limit(limit),
+      Task.countDocuments(filter),
+    ]);
+
+    const totalPages = Math.ceil(totalItems / limit) || 1;
 
     res.status(200).json({
       success: true,
       count: tasks.length,
+      pagination: {
+        totalItems,
+        totalPages,
+        currentPage: page,
+        limit,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+      },
       data: tasks,
     });
   } catch (error) {
     next(error);
   }
 };
+
 
 // @desc    Get single task by ID
 // @route   GET /api/tasks/:id

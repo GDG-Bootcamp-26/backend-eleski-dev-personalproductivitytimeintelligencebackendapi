@@ -171,38 +171,58 @@ const getActiveTimer = async (req, res, next) => {
   }
 };
 
-// @desc    Get all activity logs for logged-in user (with optional filtering)
+// @desc    Get all activities for logged-in user (with filtering, sorting & pagination)
 // @route   GET /api/activities
 // @access  Private
 const getActivities = async (req, res, next) => {
   try {
     const filter = { user: req.user._id };
 
-    if (req.query.activityType) {
-      filter.activityType = req.query.activityType;
-    }
-
+    if (req.query.activityType) filter.activityType = req.query.activityType;
     if (req.query.category) {
-      filter.category = req.query.category;
+      filter.category = { $regex: req.query.category, $options: 'i' };
     }
+    if (req.query.task) filter.task = req.query.task;
 
-    if (req.query.task) {
-      filter.task = req.query.task;
-    }
+    // Sorting
+    const allowedSortFields = ['startTime', 'endTime', 'duration', 'createdAt', 'title'];
+    const sortBy = allowedSortFields.includes(req.query.sortBy) ? req.query.sortBy : 'startTime';
+    const order = req.query.order === 'asc' ? 1 : -1;
 
-    const activities = await ActivityLog.find(filter)
-      .populate('task', 'title status category')
-      .sort({ startTime: -1 });
+    // Pagination
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = parseInt(req.query.limit, 10) || 10;
+    const skip = (page - 1) * limit;
+
+    const [activities, totalItems] = await Promise.all([
+      ActivityLog.find(filter)
+        .populate('task', 'title category status')
+        .sort({ [sortBy]: order })
+        .skip(skip)
+        .limit(limit),
+      ActivityLog.countDocuments(filter),
+    ]);
+
+    const totalPages = Math.ceil(totalItems / limit) || 1;
 
     res.status(200).json({
       success: true,
       count: activities.length,
+      pagination: {
+        totalItems,
+        totalPages,
+        currentPage: page,
+        limit,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+      },
       data: activities,
     });
   } catch (error) {
     next(error);
   }
 };
+
 
 // @desc    Delete an activity log
 // @route   DELETE /api/activities/:id
